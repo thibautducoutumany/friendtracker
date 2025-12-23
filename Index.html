@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#667eea">
+    <title>📍 FriendTracker</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            overflow-x: hidden;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 48px;
+            height: 48px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.7;
+                transform: scale(1.1);
+            }
+        }
+
+        .pulse-marker {
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        input:focus, select:focus {
+            outline: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback } = React;
+
+        // Calcul de distance entre deux points GPS
+        const calculateDistance = (lat1, lon1, lat2, lon2) => {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        };
+
+        // Couleurs pour avatars
+        const getAvatarColor = (name) => {
+            const colors = ['#667eea', '#764ba2', '#f093fb', '#4facfe', '#43e97b', '#fa709a', '#ff6b6b', '#4ecdc4'];
+            const index = name.charCodeAt(0) % colors.length;
+            return colors[index];
+        };
+
+        const FriendTrackerApp = () => {
+            const [view, setView] = useState('home');
+            const [userName, setUserName] = useState('');
+            const [eventName, setEventName] = useState('');
+            const [eventDuration, setEventDuration] = useState(3);
+            const [currentEvent, setCurrentEvent] = useState(null);
+            const [participants, setParticipants] = useState([]);
+            const [userLocation, setUserLocation] = useState(null);
+            const [locationError, setLocationError] = useState(null);
+            const [timeRemaining, setTimeRemaining] = useState(null);
+            const [isLocating, setIsLocating] = useState(false);
+
+            // Demander la géolocalisation
+            const requestLocation = useCallback(() => {
+                setIsLocating(true);
+                
+                if (!navigator.geolocation) {
+                    setLocationError("La géolocalisation n'est pas supportée par votre navigateur");
+                    setIsLocating(false);
+                    return;
+                }
+
+                const options = {
+                    enableHighAccuracy: true,
+                    timeout: 15000,
+                    maximumAge: 0
+                };
+
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const location = {
+                            lat: position.coords.latitude,
+                            lng: position.coords.longitude,
+                            accuracy: position.coords.accuracy
+                        };
+                        setUserLocation(location);
+                        setLocationError(null);
+                        setIsLocating(false);
+                        console.log('Position obtenue:', location);
+                    },
+                    (error) => {
+                        let errorMsg = '';
+                        switch(error.code) {
+                            case error.PERMISSION_DENIED:
+                                errorMsg = "Permission refusée. Activez la localisation dans les paramètres de votre navigateur.";
+                                break;
+                            case error.POSITION_UNAVAILABLE:
+                                errorMsg = "Position indisponible. Vérifiez votre GPS.";
+                                break;
+                            case error.TIMEOUT:
+                                errorMsg = "Timeout. Réessayez dans un endroit avec meilleur signal.";
+                                break;
+                            default:
+                                errorMsg = "Erreur de localisation.";
+                        }
+                        setLocationError(errorMsg);
+                        setIsLocating(false);
+                        console.error('Erreur géolocalisation:', error);
+                    },
+                    options
+                );
+            }, []);
+
+            // Créer un événement
+            const createEvent = () => {
+                if (!eventName.trim() || !userName.trim()) {
+                    alert('⚠️ Veuillez remplir tous les champs');
+                    return;
+                }
+
+                const event = {
+                    id: Date.now(),
+                    name: eventName,
+                    creator: userName,
+                    duration: eventDuration,
+                    startTime: new Date(),
+                    endTime: new Date(Date.now() + eventDuration * 60 * 60 * 1000)
+                };
+
+                setCurrentEvent(event);
+                setView('event');
+                requestLocation();
+                
+                setTimeout(() => {
+                    setParticipants([{
+                        id: 1,
+                        name: userName,
+                        location: null,
+                        isCreator: true
+                    }]);
+                }, 100);
+            };
+
+            // Ajouter un participant demo
+            const addParticipant = () => {
+                if (!userLocation) {
+                    alert('⚠️ Votre position n\'est pas encore disponible');
+                    return;
+                }
+
+                const demoNames = ['Sophie', 'Thomas', 'Marie', 'Lucas', 'Emma', 'Hugo', 'Léa', 'Nathan', 'Chloé', 'Maxime'];
+                const availableNames = demoNames.filter(n => !participants.some(p => p.name === n));
+                
+                if (availableNames.length === 0) {
+                    alert('✅ Tous les participants demo sont déjà là !');
+                    return;
+                }
+
+                const randomName = availableNames[Math.floor(Math.random() * availableNames.length)];
+                const randomDistance = Math.random() * 1.8 + 0.1; // 0.1 à 1.9 km
+                const randomAngle = Math.random() * 2 * Math.PI;
+                
+                const latOffset = (randomDistance / 111) * Math.cos(randomAngle);
+                const lngOffset = (randomDistance / (111 * Math.cos(userLocation.lat * Math.PI / 180))) * Math.sin(randomAngle);
+
+                const newParticipant = {
+                    id: participants.length + 1,
+                    name: randomName,
+                    location: {
+                        lat: userLocation.lat + latOffset,
+                        lng: userLocation.lng + lngOffset,
+                        accuracy: Math.random() * 40 + 15
+                    },
+                    isCreator: false
+                };
+
+                setParticipants([...participants, newParticipant]);
+            };
+
+            // Quitter l'événement
+            const leaveEvent = () => {
+                if (window.confirm('❓ Voulez-vous vraiment quitter cet événement ?')) {
+                    setCurrentEvent(null);
+                    setParticipants([]);
+                    setView('home');
+                    setEventName('');
+                    setUserLocation(null);
+                    setLocationError(null);
+                }
+            };
+
+            // Timer
+            useEffect(() => {
+                if (!currentEvent) return;
+
+                const updateTimer = () => {
+                    const now = new Date();
+                    const end = new Date(currentEvent.endTime);
+                    const diff = end - now;
+
+                    if (diff <= 0) {
+                        alert('⏰ L\'événement est terminé !');
+                        setCurrentEvent(null);
+                        setParticipants([]);
+                        setView('home');
+                        setEventName('');
+                    } else {
+                        const hours = Math.floor(diff / (1000 * 60 * 60));
+                        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                        setTimeRemaining(`${hours}h ${String(minutes).padStart(2, '0')}m`);
+                    }
+                };
+
+                updateTimer();
+                const interval = setInterval(updateTimer, 1000);
+                return () => clearInterval(interval);
+            }, [currentEvent]);
+
+            // Mise à jour position créateur
+            useEffect(() => {
+                if (currentEvent && userLocation && participants.length > 0) {
+                    setParticipants(prev => 
+                        prev.map(p => p.isCreator ? {...p, location: userLocation} : p)
+                    );
+                }
+            }, [userLocation, currentEvent]);
+
+            // Refresh position périodique
+            useEffect(() => {
+                if (currentEvent && userLocation) {
+                    const interval = setInterval(requestLocation, 30000);
+                    return () => clearInterval(interval);
+                }
+            }, [currentEvent, userLocation, requestLocation]);
+
+            // Vue accueil
+            if (view === 'home') {
+                return (
+                    <div className="min-h-screen bg-gradient-to-br from-purple-500 via-purple-600 to-purple-700 p-4">
+                        <div className="max-w-lg mx-auto">
+                            <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
+                                <div className="bg-gradient-to-br from-purple-500 to-purple-700 text-white p-8 text-center">
+                                    <div className="text-6xl mb-3">📍</div>
+                                    <h1 className="text-4xl font-bold mb-2">FriendTracker</h1>
+                                    <p className="opacity-90 text-sm">Partagez votre position lors d'événements</p>
+                                </div>
+                                
+                                <div className="p-6">
+                                    <div className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-2xl p-6 mb-5 shadow-sm">
+                                        <h3 className="text-xl font-bold mb-5 text-gray-800">✨ Créer un événement</h3>
+                                        
+                                        <div className="mb-4">
+                                            <label className="block mb-2 font-semibold text-gray-700 text-sm">Votre nom</label>
+                                            <input 
+                                                type="text" 
+                                                placeholder="Ex: Alex"
+                                                value={userName}
+                                                onChange={(e) => setUserName(e.target.value)}
+                                                className="w-full p-4 border-2 border-gray-300 rounded-xl text-base focus:border-purple-500 transition-colors"
+                                            />
+                                        </div>
+                                        
+                                        <div className="mb-4">
+                                            <label className="block mb-2 font-semibold text-gray-700 text-sm">Nom de l'événement</label>
+                                            <input 
+                                                type="text" 
+                                                placeholder="Ex: Soirée au bar"
+                                                value={eventName}
+                                                onChange={(e) => setEventName(e.target.value)}
+                                                className="w-full p-4 border-2 border-gray-300 rounded-xl text-base focus:border-purple-500 transition-colors"
+                                            />
+                                        </div>
+                                        
+                                        <div className="mb-5">
+                                            <label className="block mb-2 font-semibold text-gray-700 text-sm">Durée</label>
+                                            <select 
+                                                value={eventDuration}
+                                                onChange={(e) => setEventDuration(Number(e.target.value))}
+                                                className="w-full p-4 border-2 border-gray-300 rounded-xl text-base focus:border-purple-500 transition-colors bg-white"
+                                            >
+                                                <option value={1}>1 heure</option>
+                                                <option value={2}>2 heures</option>
+                                                <option value={3}>3 heures</option>
+                                                <option value={4}>4 heures</option>
+                                                <option value={6}>6 heures</option>
+                                                <option value={12}>12 heures</option>
+                                            </select>
+                                        </div>
+                                        
+                                        <button 
+                                            onClick={createEvent}
+                                            className="w-full bg-gradient-to-r from-purple-500 to-purple-700 text-white p-5 rounded-xl font-bold text-lg hover:shadow-xl transition-all"
+                                        >
+                                            🚀 Créer l'événement
+                                        </button>
+                                    </div>
+
+                                    <div className="bg-gradient-to-br from-blue-50 to-purple-50 rounded-2xl p-6 shadow-sm">
+                                        <h3 className="text-lg font-bold mb-3 text-gray-800">💡 Comment ça marche ?</h3>
+                                        <div className="text-sm text-gray-700 space-y-2 leading-relaxed">
+                                            <p>1️⃣ Créez un événement avec une durée limitée</p>
+                                            <p>2️⃣ Partagez le code avec vos amis</p>
+                                            <p>3️⃣ Voyez leur position en temps réel (2km max)</p>
+                                            <p>4️⃣ Quittez à tout moment</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // Vue événement
+            if (view === 'event' && currentEvent) {
+                return (
+                    <div className="min-h-screen bg-gradient-to-br from-purple-500 via-purple-600 to-purple-700 p-4">
+                        <div className="max-w-lg mx-auto">
+                            <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
+                                <div className="bg-gradient-to-br from-purple-500 to-purple-700 text-white p-6 text-center">
+                                    <div className="text-5xl mb-2">📍</div>
+                                    <h1 className="text-3xl font-bold mb-1">FriendTracker</h1>
+                                    <p className="opacity-90 text-sm">Événement en cours</p>
+                                </div>
+                                
+                                <div className="p-5">
+                                    <div className="bg-gradient-to-br from-blue-100 to-pink-100 rounded-2xl p-5 mb-5 shadow-sm">
+                                        <div className="flex justify-between items-center mb-4">
+                                            <h3 className="text-xl font-bold text-gray-800 truncate flex-1">{currentEvent.name}</h3>
+                                            <div className="bg-white px-4 py-2 rounded-full font-bold text-purple-600 text-sm ml-2 whitespace-nowrap">
+                                                ⏱️ {timeRemaining || '...'}
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="grid grid-cols-2 gap-3 mt-4">
+                                            <div className="bg-white rounded-xl p-4 text-center shadow-sm">
+                                                <div className="text-4xl font-bold text-purple-600">{participants.length}</div>
+                                                <div className="text-xs text-gray-600 mt-1 font-medium">Participants</div>
+                                            </div>
+                                            <div className="bg-white rounded-xl p-4 text-center shadow-sm">
+                                                <div className="text-4xl font-bold text-purple-600">2km</div>
+                                                <div className="text-xs text-gray-600 mt-1 font-medium">Rayon max</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {locationError && (
+                                        <div className="bg-yellow-50 border-l-4 border-yellow-500 text-yellow-800 p-4 rounded-xl mb-4 shadow-sm">
+                                            <div className="font-bold mb-2">⚠️ Problème de localisation</div>
+                                            <p className="text-sm mb-3">{locationError}</p>
+                                            <button 
+                                                onClick={requestLocation}
+                                                disabled={isLocating}
+                                                className="bg-yellow-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-yellow-700 transition-colors disabled:opacity-50"
+                                            >
+                                                {isLocating ? '⏳ Recherche...' : '🔄 Réessayer'}
+                                            </button>
+                                        </div>
+                                    )}
+
+                                    {!userLocation && !locationError ? (
+                                        <div className="text-center py-12 bg-gray-50 rounded-2xl mb-5">
+                                            <div className="spinner mx-auto mb-4"></div>
+                                            <p className="text-gray-700 font-semibold mb-2">📡 Recherche de position...</p>
+                                            <p className="text-sm text-gray-500 px-4">Autorisez l'accès à votre localisation</p>
+                                        </div>
+                                    ) : userLocation ? (
+                                        <>
+                                            <div className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-2xl p-5 mb-4 shadow-sm">
+                                                <h3 className="text-lg font-bold mb-4 text-gray-800">
+                                                    👥 Participants ({participants.length})
+                                                </h3>
+                                                
+                                                <div className="space-y-3 mb-4">
+                                                    {participants.map(participant => {
+                                                        const distance = !participant.location || participant.isCreator ? 0 : 
+                                                            calculateDistance(
+                                                                userLocation.lat,
+                                                                userLocation.lng,
+                                                                participant.location.lat,
+                                                                participant.location.lng
+                                                            );
+
+                                                        return (
+                                                            <div key={participant.id} className="bg-white rounded-xl p-4 flex items-center justify-between shadow-sm">
+                                                                <div className="flex items-center gap-3 flex-1 min-w-0">
+                                                                    <div 
+                                                                        className="w-14 h-14 rounded-full flex items-center justify-center text-white font-bold text-xl flex-shrink-0 shadow-md"
+                                                                        style={{background: getAvatarColor(participant.name)}}
+                                                                    >
+                                                                        {participant.name[0].toUpperCase()}
+                                                                    </div>
+                                                                    <div className="min-w-0 flex-1">
+                                                                        <h4 className="font-bold text-gray-800 text-base truncate">{participant.name}</h4>
+                                                                        <p className="text-xs text-gray-500 mt-1">
+                                                                            {participant.location ? `Précision: ±${Math.round(participant.location.accuracy)}m` : '📡 Localisation...'}
+                                                                        </p>
+                                                                    </div>
+                                                                </div>
+                                                                <div className="bg-purple-600 text-white px-4 py-2 rounded-full font-bold text-sm ml-3 whitespace-nowrap shadow-sm">
+                                                                    {distance === 0 ? '👤 Vous' : `📍 ${distance.toFixed(2)}km`}
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+
+                                                <button 
+                                                    onClick={addParticipant}
+                                                    className="w-full bg-gradient-to-r from-blue-500 to-cyan-500 text-white p-4 rounded-xl font-bold text-base hover:shadow-lg transition-all"
+                                                >
+                                                    ➕ Ajouter un participant (demo)
+                                                </button>
+                                            </div>
+
+                                            <div className="relative bg-gradient-to-br from-gray-200 to-gray-300 h-56 rounded-2xl flex items-center justify-center text-gray-600 font-semibold overflow-hidden mb-5 shadow-inner">
+                                                <div className="text-center z-10">
+                                                    <div className="text-4xl mb-2">🗺️</div>
+                                                    <p className="text-sm">Carte 2km - {participants.length} participants</p>
+                                                </div>
+                                                {participants.filter(p => p.location).map((p, i) => (
+                                                    <div 
+                                                        key={p.id}
+                                                        className="absolute w-5 h-5 rounded-full border-3 border-white shadow-lg pulse-marker"
+                                                        style={{
+                                                            background: getAvatarColor(p.name),
+                                                            left: `${20 + (i * 12)}%`,
+                                                            top: `${35 + (Math.sin(i * 1.5) * 25)}%`,
+                                                            boxShadow: `0 0 20px ${getAvatarColor(p.name)}50`
+                                                        }}
+                                                    />
+                                                ))}
+                                            </div>
+
+                                            <button 
+                                                onClick={leaveEvent}
+                                                className="w-full bg-gradient-to-r from-red-500 to-pink-600 text-white p-5 rounded-xl font-bold text-lg hover:shadow-xl transition-all"
+                                            >
+                                                🚪 Quitter l'événement
+                                            </button>
+                                        </>
+                                    ) : null}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            return null;
+        };
+
+        ReactDOM.render(<FriendTrackerApp />, document.getElementById('root'));
+    </script>
+</body>
+</html>
