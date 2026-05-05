@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mission IA - Formation Interactive</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+            animation: fadeInDown 0.8s;
+        }
+
+        .header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.3em;
+            opacity: 0.95;
+        }
+
+        .progress-bar {
+            background: rgba(255,255,255,0.2);
+            border-radius: 50px;
+            height: 30px;
+            margin-bottom: 30px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .progress {
+            background: linear-gradient(90deg, #00f260 0%, #0575e6 100%);
+            height: 100%;
+            width: 0%;
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        .missions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .mission-card {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .mission-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+
+        .mission-card.completed {
+            background: linear-gradient(135deg, #00f260 0%, #0575e6 100%);
+            color: white;
+        }
+
+        .mission-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+            display: block;
+        }
+
+        .mission-title {
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .mission-desc {
+            font-size: 0.95em;
+            opacity: 0.8;
+            margin-bottom: 15px;
+        }
+
+        .mission-stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85em;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(0,0,0,0.1);
+        }
+
+        .mission-card.completed .mission-stats {
+            border-top-color: rgba(255,255,255,0.3);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            overflow-y: auto;
+            animation: fadeIn 0.3s;
+        }
+
+        .modal-content {
+            background: white;
+            max-width: 900px;
+            margin: 50px auto;
+            border-radius: 25px;
+            padding: 40px;
+            position: relative;
+            animation: slideUp 0.4s;
+        }
+
+        .close {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            font-size: 2em;
+            cursor: pointer;
+            color: #666;
+            transition: color 0.3s;
+        }
+
+        .close:hover {
+            color: #000;
+        }
+
+        .concept-grid {
+            display: grid;
+            gap: 20px;
+            margin-top: 25px;
+        }
+
+        .concept-card {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            border-radius: 15px;
+            padding: 20px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .concept-card:hover {
+            transform: scale(1.03);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+        }
+
+        .concept-title {
+            font-size: 1.3em;
+            font-weight: bold;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .concept-desc {
+            font-size: 0.95em;
+            line-height: 1.6;
+        }
+
+        .quiz-section {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 25px;
+            margin-top: 25px;
+        }
+
+        .quiz-question {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .quiz-options {
+            display: grid;
+            gap: 10px;
+        }
+
+        .quiz-option {
+            background: white;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            padding: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .quiz-option:hover {
+            border-color: #667eea;
+            background: #f0f0ff;
+        }
+
+        .quiz-option.correct {
+            background: #00f260;
+            color: white;
+            border-color: #00f260;
+        }
+
+        .quiz-option.incorrect {
+            background: #ff6b6b;
+            color: white;
+            border-color: #ff6b6b;
+        }
+
+        .complete-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .complete-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .complete-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .badge {
+            display: inline-block;
+            background: #ffd700;
+            color: #333;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .xp-counter {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 15px 25px;
+            border-radius: 50px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            font-weight: bold;
+            z-index: 999;
+        }
+
+        .xp-counter span {
+            color: #667eea;
+            font-size: 1.3em;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2em;
+            }
+
+            .missions {
+                grid-template-columns: 1fr;
+            }
+
+            .modal-content {
+                margin: 20px;
+                padding: 25px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="xp-counter">
+        🏆 XP: <span id="xp">0</span> / 500
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <h1>🚀 MISSION IA</h1>
+            <p>Devenez Maître de l'Intelligence Artificielle en 5 Missions Épiques</p>
+        </div>
+
+        <div class="progress-bar">
+            <div class="progress" id="progress">0%</div>
+        </div>
+
+        <div class="missions" id="missions"></div>
+    </div>
+
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+
+    <script>
+        const missionsData = [
+            {
+                id: 1,
+                icon: "🧠",
+                title: "Mission 1: Univers IA",
+                desc: "Découvrez les fondamentaux de l'IA et devenez un expert des concepts clés",
+                duration: "3h",
+                xp: 100,
+                concepts: [
+                    {
+                        icon: "🤖",
+                        title: "Intelligence Artificielle",
+                        desc: "Les machines qui pensent ! L'IA simule l'intelligence humaine pour analyser, apprendre et décider. C'est comme donner un cerveau à votre ordinateur."
+                    },
+                    {
+                        icon: "📊",
+                        title: "Machine Learning",
+                        desc: "L'apprentissage automatique ! Au lieu de programmer chaque règle, le ML apprend des patterns dans les données. C'est comme un enfant qui apprend en observant."
+                    },
+                    {
+                        icon: "🧬",
+                        title: "Deep Learning",
+                        desc: "Les réseaux de neurones profonds ! Inspirés du cerveau humain, ils excellent dans la reconnaissance d'images, de voix et de texte. La puissance brute de l'IA moderne."
+                    },
+                    {
+                        icon: "✨",
+                        title: "IA Générative",
+                        desc: "L'IA créative ! Elle génère du contenu original : textes, images, code. ChatGPT et DALL-E sont des exemples parfaits. L'IA devient artiste."
+                    },
+                    {
+                        icon: "💬",
+                        title: "NLP - Langage Naturel",
+                        desc: "Parler aux machines ! Le NLP permet aux ordinateurs de comprendre et générer le langage humain. Chatbots, traduction, résumés automatiques."
+                    },
+                    {
+                        icon: "👁️",
+                        title: "Computer Vision",
+                        desc: "Les machines qui voient ! Reconnaissance faciale, diagnostic médical, voitures autonomes. L'IA qui analyse le monde visuel comme nous."
+                    }
+                ],
+                quiz: {
+                    question: "Quelle technologie IA permet de créer des images originales à partir de descriptions textuelles ?",
+                    options: [
+                        "Machine Learning classique",
+                        "IA Générative",
+                        "Computer Vision uniquement",
+                        "NLP seulement"
+                    ],
+                    correct: 1
+                }
+            },
+            {
+                id: 2,
+                icon: "🛡️",
+                title: "Mission 2: Forteresse Digitale",
+                desc: "Maîtrisez la sécurité IA et protégez vos systèmes contre toutes les menaces",
+                duration: "4h",
+                xp: 100,
+                concepts: [
+                    {
+                        icon: "🔐",
+                        title: "Authentification Blindée",
+                        desc: "Multi-facteur obligatoire ! Ne laissez personne entrer sans invitation. Comme un videur ultra-strict pour vos systèmes IA."
+                    },
+                    {
+                        icon: "🔒",
+                        title: "Chiffrement Total",
+                        desc: "Vos données en coffre-fort ! Chiffrement au repos et en transit. Même interceptées, elles restent illisibles. La cryptographie à votre service."
+                    },
+                    {
+                        icon: "⚔️",
+                        title: "Attaques Adversariales",
+                        desc: "L'ennemi invisible ! Des inputs malins trompent l'IA. Un panneau stop modifié devient un panneau 100km/h. Soyez prêt à vous défendre."
+                    },
+                    {
+                        icon: "☠️",
+                        title: "Empoisonnement de Données",
+                        desc: "Le sabotage silencieux ! Des données toxiques corrompent votre modèle. Validez TOUT ce qui entre dans votre système."
+                    },
+                    {
+                        icon: "⚖️",
+                        title: "Biais et Équité",
+                        desc: "L'IA juste pour tous ! Des données biaisées créent des IA discriminatoires. Auditez régulièrement pour garantir l'équité."
+                    },
+                    {
+                        icon: "📜",
+                        title: "RGPD & Conformité",
+                        desc: "La loi c'est la loi ! Protection des données personnelles, droit à l'oubli, transparence algorithmique. Restez dans les clous légaux."
+                    }
+                ],
+                quiz: {
+                    question: "Qu'est-ce qu'une attaque adversariale sur un système IA ?",
+                    options: [
+                        "Un virus informatique classique",
+                        "Une manipulation subtile des inputs pour tromper le modèle",
+                        "Une surcharge du serveur",
+                        "Un problème de base de données"
+                    ],
+                    correct: 1
+                }
+            },
+            {
+                id: 3,
+                icon: "💎",
+                title: "Mission 3: Alchimie des Données",
+                desc: "Transformez vos données brutes en or pur pour alimenter vos IA",
+                duration: "5h",
+                xp: 100,
+                concepts: [
+                    {
+                        icon: "🔌",
+                        title: "Sources Multi-Canal",
+                        desc: "Connectez tout ! Bases de données, APIs, fichiers, IoT. L'IA a besoin de toutes les données disponibles pour être intelligente."
+                    },
+                    {
+                        icon: "🏭",
+                        title: "ETL Pipeline",
+                        desc: "La chaîne de production ! Extract (collecte), Transform (nettoie), Load (stocke). Automatisez le flux de données de bout en bout."
+                    },
+                    {
+                        icon: "🧹",
+                        title: "Nettoyage Impitoyable",
+                        desc: "Zéro déchet ! Supprimez doublons, erreurs, valeurs manquantes. Des données propres = une IA performante. Garbage in, garbage out !"
+                    },
+                    {
+                        icon: "⚙️",
+                        title: "Feature Engineering",
+                        desc: "Créez la magie ! Transformez les données brutes en variables ultra-pertinentes. C'est l'art de donner les bons ingrédients à votre IA."
+                    },
+                    {
+                        icon: "🏊",
+                        title: "Data Lake vs Warehouse",
+                        desc: "Stockage intelligent ! Lake = données brutes flexibles. Warehouse = données structurées optimisées. Choisissez selon vos besoins."
+                    },
+                    {
+                        icon: "✅",
+                        title: "Qualité Premium",
+                        desc: "Les 6 piliers : Exactitude, Complétude, Cohérence, Fraîcheur, Validité, Unicité. Mesurez et améliorez constamment."
+                    }
+                ],
+                quiz: {
+                    question: "Que signifie ETL dans le contexte du traitement des données ?",
+                    options: [
+                        "Error Testing Logic",
+                        "Extract Transform Load",
+                        "Electronic Transfer Link",
+                        "Evaluation Training Learning"
+                    ],
+                    correct: 1
+                }
+            },
+            {
+                id: 4,
+                icon: "💰",
+                title: "Mission 4: Jackpot ROI",
+                desc: "Transformez vos investissements IA en profits mesurables et justifiez chaque euro",
+                duration: "4h",
+                xp: 100,
+                concepts: [
+                    {
+                        icon: "🎯",
+                        title: "Cas d'Usage Gagnants",
+                        desc: "Visez juste ! Automatisation, personnalisation client, maintenance prédictive. Identifiez où l'IA crée le plus de valeur dans VOTRE business."
+                    },
+                    {
+                        icon: "📈",
+                        title: "ROI Calculé",
+                        desc: "Show me the money ! Bénéfices ÷ Coûts = ROI. Mesurez les gains financiers réels vs investissements. Les chiffres parlent d'eux-mêmes."
+                    },
+                    {
+                        icon: "🧪",
+                        title: "POC Rapide",
+                        desc: "Testez avant d'investir massivement ! Un pilote limité valide la faisabilité. Échouez vite et petit, ou passez à l'échelle en confiance."
+                    },
+                    {
+                        icon: "📊",
+                        title: "KPIs Laser",
+                        desc: "Mesurez ce qui compte ! Précision, vitesse, taux d'automatisation, satisfaction client. Des indicateurs clairs pour piloter la performance."
+                    },
+                    {
+                        icon: "⚡",
+                        title: "Productivité x10",
+                        desc: "Le turbo business ! Temps économisé, capacité augmentée, erreurs réduites. L'automatisation intelligente qui booste vos équipes."
+                    },
+                    {
+                        icon: "💚",
+                        title: "Clients Conquis",
+                        desc: "L'expérience WOW ! Personnalisation, réactivité, recommandations pertinentes. Des clients satisfaits = fidélisation + croissance."
+                    }
+                ],
+                quiz: {
+                    question: "Qu'est-ce qu'un POC (Proof of Concept) dans un projet IA ?",
+                    options: [
+                        "Le coût total du projet",
+                        "Un pilote limité pour valider la faisabilité",
+                        "Le nombre d'utilisateurs",
+                        "La documentation finale"
+                    ],
+                    correct: 1
+                }
+            },
+            {
+                id: 5,
+                icon: "🚀",
+                title: "Mission 5: Décollage MLOps",
+                desc: "Déployez et maintenez vos IA en production comme un pro du DevOps",
+                duration: "4h",
+                xp: 100,
+                concepts: [
+                    {
+                        icon: "👥",
+                        title: "Dream Team",
+                        desc: "L'union fait la force ! Data scientists + ingénieurs ML + experts métier + architectes. La diversité des compétences garantit le succès."
+                    },
+                    {
+                        icon: "🎓",
+                        title: "Entraînement Optimal",
+                        desc: "Split intelligent ! 70% training, 15% validation, 15% test. Évitez l'overfitting et garantissez la généralisation du modèle."
+                    },
+                    {
+                        icon: "🔄",
+                        title: "MLOps en Action",
+                        desc: "DevOps pour l'IA ! Déploiement automatisé, versioning des modèles, CI/CD. De l'expérimentation à la production en un clic."
+                    },
+                    {
+                        icon: "📡",
+                        title: "Monitoring 24/7",
+                        desc: "L'œil qui ne dort jamais ! Surveillez les performances, détectez le drift, déclenchez les réentraînements. Votre IA reste au top."
+                    },
+                    {
+                        icon: "📚",
+                        title: "Documentation Vivante",
+                        desc: "Le savoir partagé ! Documentez technique, fonctionnel, décisionnel. Facilitez la maintenance et le transfert de connaissances."
+                    },
+                    {
+                        icon: "🌟",
+                        title: "IA Responsable",
+                        desc: "L'éthique d'abord ! Transparence, explicabilité, équité, vie privée. Construisez des IA auxquelles on peut faire confiance."
+                    }
+                ],
+                quiz: {
+                    question: "Que signifie 'drift' dans le contexte du monitoring d'un modèle IA en production ?",
+                    options: [
+                        "Un bug dans le code",
+                        "La dégradation des performances due au changement des données",
+                        "Une erreur de déploiement",
+                        "Un problème de serveur"
+                    ],
+                    correct: 1
+                }
+            }
+        ];
+
+        let completedMissions = [];
+        let totalXP = 0;
+        let currentQuizAnswers = {};
+
+        function init() {
+            renderMissions();
+            updateProgress();
+        }
+
+        function renderMissions() {
+            const container = document.getElementById('missions');
+            container.innerHTML = missionsData.map(mission => `
+                <div class="mission-card ${completedMissions.includes(mission.id) ? 'completed' : ''}"
+                     onclick="openMission(${mission.id})">
+                    <span class="mission-icon">${mission.icon}</span>
+                    <div class="mission-title">${mission.title}</div>
+                    <div class="mission-desc">${mission.desc}</div>
+                    <div class="mission-stats">
+                        <span>⏱️ ${mission.duration}</span>
+                        <span>⭐ ${mission.xp} XP</span>
+                    </div>
+                    ${completedMissions.includes(mission.id) ? '<div style="margin-top:15px;">✅ COMPLÉTÉE</div>' : ''}
+                </div>
+            `).join('');
+        }
+
+        function openMission(id) {
+            const mission = missionsData.find(m => m.id === id);
+            const isCompleted = completedMissions.includes(id);
+
+            const modalBody = document.getElementById('modal-body');
+            modalBody.innerHTML = `
+                <h2>${mission.icon} ${mission.title}</h2>
+                ${isCompleted ? '<span class="badge">✅ COMPLÉTÉE</span>' : ''}
+                <p style="margin: 20px 0; font-size: 1.1em; color: #666;">${mission.desc}</p>
+
+                <div class="concept-grid">
+                    ${mission.concepts.map(concept => `
+                        <div class="concept-card">
+                            <div class="concept-title">
+                                <span>${concept.icon}</span>
+                                <span>${concept.title}</span>
+                            </div>
+                            <div class="concept-desc">${concept.desc}</div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <div class="quiz-section">
+                    <h3 style="margin-bottom: 20px;">🎯 Quiz de Validation</h3>
+                    <div class="quiz-question">${mission.quiz.question}</div>
+                    <div class="quiz-options">
+                        ${mission.quiz.options.map((option, index) => `
+                            <div class="quiz-option" onclick="selectAnswer(${id}, ${index})" id="option-${id}-${index}">
+                                ${option}
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <button class="complete-btn" onclick="completeMission(${id})" id="complete-btn-${id}"
+                        ${isCompleted ? 'disabled' : ''}>
+                    ${isCompleted ? '✅ Mission Complétée' : '🚀 Valider et Gagner ' + mission.xp + ' XP'}
+                </button>
+            `;
+
+            document.getElementById('modal').style.display = 'block';
+        }
+
+        function selectAnswer(missionId, optionIndex) {
+            const mission = missionsData.find(m => m.id === missionId);
+            currentQuizAnswers[missionId] = optionIndex;
+
+            // Reset all options
+            mission.quiz.options.forEach((_, i) => {
+                const opt = document.getElementById(`option-${missionId}-${i}`);
+                opt.classList.remove('correct', 'incorrect');
+            });
+
+            // Mark selected option
+            const selected = document.getElementById(`option-${missionId}-${optionIndex}`);
+            if (optionIndex === mission.quiz.correct) {
+                selected.classList.add('correct');
+            } else {
+                selected.classList.add('incorrect');
+                // Show correct answer
+                document.getElementById(`option-${missionId}-${mission.quiz.correct}`).classList.add('correct');
+            }
+        }
+
+        function completeMission(id) {
+            const mission = missionsData.find(m => m.id === id);
+
+            if (!currentQuizAnswers[id]) {
+                alert('⚠️ Répondez d\'abord au quiz !');
+                return;
+            }
+
+            if (currentQuizAnswers[id] !== mission.quiz.correct) {
+                alert('❌ Réponse incorrecte ! Essayez encore.');
+                return;
+            }
+
+            if (!completedMissions.includes(id)) {
+                completedMissions.push(id);
+                totalXP += mission.xp;
+
+                document.getElementById('xp').textContent = totalXP;
+
+                closeModal();
+                renderMissions();
+                updateProgress();
+
+                if (completedMissions.length === missionsData.length) {
+                    setTimeout(() => {
+                        alert('🎉🎉🎉 FÉLICITATIONS ! Vous avez complété toutes les missions ! Vous êtes maintenant un Maître de l\'IA ! 🚀');
+                    }, 500);
+                }
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('modal').style.display = 'none';
+            currentQuizAnswers = {};
+        }
+
+        function updateProgress() {
+            const percentage = (completedMissions.length / missionsData.length) * 100;
+            const progressBar = document.getElementById('progress');
+            progressBar.style.width = percentage + '%';
+            progressBar.textContent = Math.round(percentage) + '%';
+        }
+
+        window.onclick = function(event) {
+            const modal = document.getElementById('modal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
